@@ -273,6 +273,7 @@ export default function App() {
           comment: String(form.get("comment") || "").trim(),
           consent: Boolean(form.get("consent")),
           source: "deswin-website",
+          website: String(form.get("website") || ""),
         }),
       });
 
@@ -636,6 +637,16 @@ export default function App() {
                 </p>
               </div>
               <form className="contact-form" onSubmit={submitForm} noValidate>
+                <div className="contact-honeypot" aria-hidden="true">
+                  <label htmlFor="contact-website">Оставьте это поле пустым</label>
+                  <input
+                    id="contact-website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                  />
+                </div>
                 {submitted ? (
                   <div className="success-message" role="status">
                     <div className="success-icon">✓</div>

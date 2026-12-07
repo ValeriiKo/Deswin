@@ -1859,3 +1859,14 @@ h2 em {
   transform: none;
   box-shadow: none;
 }
+
+
+/* Anti-spam honeypot: hidden from people, still present for simple bots. */
+.contact-honeypot {
+  position: absolute !important;
+  left: -10000px !important;
+  top: auto !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+}

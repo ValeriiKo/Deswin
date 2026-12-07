@@ -11,7 +11,7 @@
 ## Локальный запуск
 
 ```bash
-npm ci
+npm install
 cp .env.example .env.local
 npm run dev
 ```
@@ -21,7 +21,7 @@ npm run dev
 ## Production-сборка
 
 ```bash
-npm ci
+npm install
 npm run build
 ```
 
@@ -46,7 +46,7 @@ docker run --rm -p 8080:80 deswin-site
 VITE_CONTACT_FORM_ENDPOINT=https://api.example.ru/contact npm run build
 ```
 
-API должен принимать `POST` с `Content-Type: application/json`, обрабатывать согласие на обработку персональных данных и возвращать успешный HTTP-статус. На API необходимо настроить CORS для домена сайта, серверную валидацию и защиту от спама. Не помещайте секретные ключи в `VITE_*` переменные: они встраиваются в публичный клиентский код.
+API должен принимать `POST` с `Content-Type: application/json`, обрабатывать согласие на обработку персональных данных и возвращать успешный HTTP-статус. В этом комплекте API находится в папке `../api/Deswin.ContactApi`. Форма также отправляет honeypot-поле `website`; не удаляйте его на backend. Секреты SMTP нельзя помещать в `VITE_*` переменные: они встраиваются в публичный клиентский код.
 
 Если endpoint не задан, сайт не имитирует отправку заявки, а показывает пользователю сообщение о том, что форма ещё не подключена.
 
