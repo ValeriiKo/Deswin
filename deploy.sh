@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Deploy the DESWIN site and contact API on a fresh Ubuntu VDS.
-# Usage: ./deploy.sh https://github.com/ValeriiKo/Deswin.git https://github.com/ValeriiKo/Deswin-api.git develop
+# Usage: ./deploy.sh [site-repo-url] [api-repo-url] [ref]
+#   ref is used for BOTH repositories (they share the deploy branch name).
 set -euo pipefail
 
-SITE_REPO="${1:?Usage: deploy.sh <site-repo-url> <api-repo-url> [ref]}"
-API_REPO="${2:?Usage: deploy.sh <site-repo-url> <api-repo-url> [ref]}"
-SITE_REF="${3:-develop}"
+SITE_REPO="${1:-https://github.com/ValeriiKo/Deswin.git}"
+API_REPO="${2:-https://github.com/ValeriiKo/Deswin-api.git}"
+SITE_REF="${3:-deploy/rc-1}"
 ROOT_DIR="/opt/deswin"
 SITE_DIR="$ROOT_DIR/Deswin-site"
 API_DIR="$ROOT_DIR/Deswin-api"
@@ -44,15 +45,17 @@ sync_repo() {
   if [ ! -d "$dir/.git" ]; then
     git clone "$repo" "$dir"
   fi
-  git -C "$dir" fetch --all --tags
-  git -C "$dir" checkout "$ref"
-  git -C "$dir" reset --hard "origin/$ref" 2>/dev/null || git -C "$dir" pull --ff-only || true
+  git -C "$dir" fetch --all --prune --tags
+  # Branch names may contain slashes (deploy/rc-1), so always resolve through origin/.
+  git -C "$dir" checkout -B "$ref" --track "origin/$ref"
+  git -C "$dir" reset --hard "origin/$ref"
+  echo "   $(basename "$dir"): $(git -C "$dir" log -1 --pretty='%h %s')"
 }
 
 echo "== Preparing sources in $ROOT_DIR =="
 mkdir -p "$ROOT_DIR"
 sync_repo "$SITE_REPO" "$SITE_DIR" "$SITE_REF"
-sync_repo "$API_REPO" "$API_DIR" "main"
+sync_repo "$API_REPO" "$API_DIR" "$SITE_REF"
 
 cd "$SITE_DIR"
 
