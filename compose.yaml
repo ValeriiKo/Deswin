@@ -1,0 +1,28 @@
+services:
+  contact-api:
+    build: ../Deswin-api
+    restart: unless-stopped
+    env_file:
+      - ./api.env
+    expose:
+      - "8080"
+    volumes:
+      - contact-outbox:/app/outbox
+
+  site:
+    build:
+      context: .
+      args:
+        # Same-origin proxy configured in nginx.site.conf.
+        VITE_CONTACT_FORM_ENDPOINT: /api/contact
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.site.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - contact-api
+
+volumes:
+  # Submissions are kept here until the mailbox accepts them.
+  contact-outbox:

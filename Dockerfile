@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install
 COPY . .
+ARG VITE_CONTACT_FORM_ENDPOINT
+ENV VITE_CONTACT_FORM_ENDPOINT=$VITE_CONTACT_FORM_ENDPOINT
 RUN npm run build
 
 FROM nginx:alpine AS runtime
