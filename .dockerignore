@@ -3,4 +3,6 @@ dist
 .git
 .env
 .env.*
+api.env
 !.env.example
+!api.env.example

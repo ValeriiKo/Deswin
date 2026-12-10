@@ -43,12 +43,64 @@ docker run --rm -p 8080:80 deswin-site
 Форма отправляет JSON POST на `VITE_CONTACT_FORM_ENDPOINT`. Задайте переменную при сборке, например:
 
 ```bash
-VITE_CONTACT_FORM_ENDPOINT=https://api.example.ru/contact npm run build
+VITE_CONTACT_FORM_ENDPOINT=/api/contact npm run build
 ```
 
-API должен принимать `POST` с `Content-Type: application/json`, обрабатывать согласие на обработку персональных данных и возвращать успешный HTTP-статус. В этом комплекте API находится в папке `../api/Deswin.ContactApi`. Форма также отправляет honeypot-поле `website`; не удаляйте его на backend. Секреты SMTP нельзя помещать в `VITE_*` переменные: они встраиваются в публичный клиентский код.
+API должен принимать `POST` с `Content-Type: application/json`, обрабатывать согласие на обработку персональных данных и возвращать успешный HTTP-статус. В этом комплекте API находится в папке `../Deswin-api`. Форма также отправляет honeypot-поле `website`; не удаляйте его на backend. Секреты SMTP нельзя помещать в `VITE_*` переменные: они встраиваются в публичный клиентский код.
 
 Если endpoint не задан, сайт не имитирует отправку заявки, а показывает пользователю сообщение о том, что форма ещё не подключена.
+
+## Развёртывание сайта вместе с API (Docker Compose)
+
+В репозитории лежит `compose.yaml` с двумя сервисами:
+
+- `site` — Nginx со статической сборкой, публикует только порт 80;
+- `contact-api` — .NET API, порт 8080 доступен только внутри Docker-сети.
+
+Nginx (`nginx.site.conf`) проксирует `/api/` и `/health` на `contact-api:8080`, поэтому
+браузер обращается к своему же origin и CORS не нужен.
+
+### Первый запуск на сервере
+
+```bash
+ssh root@<server>
+apt-get update && apt-get install -y git
+git clone https://github.com/ValeriiKo/Deswin.git /opt/deswin/Deswin-site
+git clone https://github.com/ValeriiKo/Deswin-api.git /opt/deswin/Deswin-api
+cd /opt/deswin/Deswin-site
+./deploy.sh https://github.com/ValeriiKo/Deswin.git https://github.com/ValeriiKo/Deswin-api.git develop
+./deploy-firewall.sh
+```
+
+Скрипт ставит Docker, создаёт `api.env` из `api.env.example` и поднимает оба контейнера.
+
+### Почта ещё не подключена?
+
+Это не блокирует запуск. Пустые `Smtp__*` значения означают, что API принимает заявку,
+сохраняет её в volume `contact-outbox` и отдаёт посетителю успешный ответ. Когда почтовый
+ящик будет готов:
+
+```bash
+nano /opt/deswin/Deswin-site/api.env   # заполнить Smtp__Username / Smtp__Password
+docker compose up -d contact-api
+```
+
+Накопленные заявки уйдут автоматически. Сколько их ждёт:
+
+```bash
+curl http://127.0.0.1/health
+docker compose exec contact-api ls -la /app/outbox/pending
+```
+
+Файлы заявок лежат в JSON и читаются без API — данные не теряются, даже если SMTP
+не появится вообще.
+
+### Обновление
+
+```bash
+cd /opt/deswin/Deswin-site && git pull && docker compose build && docker compose up -d
+```
+
 
 ## Проверки перед публикацией
 
