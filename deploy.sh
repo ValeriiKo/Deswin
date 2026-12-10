@@ -20,8 +20,9 @@ if ! command -v docker >/dev/null 2>&1; then
   chmod a+r /etc/apt/keyrings/docker.asc
 
   # Docker publishes packages for released Ubuntu codenames only.
-  # Fall back to the latest known-good suite when this OS is newer than that list.
-  CODENAME="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+  # Fall back to the latest known-good suite when this OS is newer than that list
+  # (e.g. Ubuntu 26.04 "resolute" is not in the Docker repository).
+  CODENAME="$(. /etc/os-release && echo "${VERSION_CODENAME:-}")"
   case "$CODENAME" in
     noble|oracular|plucky) SUITE="$CODENAME" ;;
     *) SUITE="noble" ;;
@@ -35,9 +36,27 @@ Components: stable
 Architectures: amd64
 Signed-By: /etc/apt/keyrings/docker.asc
 DOCKER_SRC
-  apt-get update -y
-  apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+  # Prefer Docker's own packages; if the pinned suite does not satisfy
+  # dependencies on this release, fall back to the distribution packages.
+  if ! { apt-get update -y &&
+         apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin; }; then
+    echo "!! Docker CE packages are unavailable for this release; using Ubuntu's docker.io."
+    rm -f /etc/apt/sources.list.d/docker.sources
+    apt-get update -y
+    apt-get install -y docker.io
+    # The Compose v2 plugin is packaged separately on Ubuntu.
+    apt-get install -y docker-compose-v2 || apt-get install -y docker-compose-plugin || true
+  fi
+
   systemctl enable --now docker
+fi
+
+# `docker compose` (v2 syntax) is required by this script.
+if ! docker compose version >/dev/null 2>&1; then
+  echo "ERROR: the 'docker compose' plugin is not available." >&2
+  echo "Install it manually, then rerun: apt-get install -y docker-compose-v2" >&2
+  exit 1
 fi
 
 sync_repo() {
@@ -47,10 +66,13 @@ sync_repo() {
   fi
   git -C "$dir" fetch --all --prune --tags
   # Branch names may contain slashes (deploy/rc-1), so always resolve through origin/.
-  git -C "$dir" checkout -B "$ref" --track "origin/$ref"
+  git -C "$dir" checkout -B "$ref" "origin/$ref"
   git -C "$dir" reset --hard "origin/$ref"
   echo "   $(basename "$dir"): $(git -C "$dir" log -1 --pretty='%h %s')"
 }
+
+# 2 GB RAM is enough for these images only if builds run one at a time.
+export COMPOSE_PARALLEL_LIMIT=1
 
 echo "== Preparing sources in $ROOT_DIR =="
 mkdir -p "$ROOT_DIR"
